@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://junsik328.github.io/living-picks/sitemap.xml
