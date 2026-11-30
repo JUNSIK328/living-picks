@@ -48,6 +48,13 @@ python3 scripts/build_site.py
 3. **Actions 권한**: `Settings → Actions → General → Workflow permissions`에서
    `Read and write permissions` 선택 (자동 커밋을 위해 필요).
 
+## 수동 실행
+
+- 저장소 → Actions → **매일 글 발행** → Run workflow (주제를 비우면 자동 선택)
+- CLI: `gh workflow run daily-blog.yml -R JUNSIK328/living-picks`
+- 수동 실행 권한이 없는 환경이라면 `.github/run-publish` 파일을 새로 만들어 한 줄 적고 푸시해도
+  같은 워크플로가 한 번 돕니다(이 경로의 변경만 트리거로 잡습니다).
+
 ## 수익화 설정
 
 `affiliate_config.json` 값만 채우면 다음 빌드부터 자동 적용됩니다.
