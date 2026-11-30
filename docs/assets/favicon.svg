@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="자취픽">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#11433a"/>
+      <stop offset="1" stop-color="#d9560f"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#g)"/>
+  <rect x="16" y="18" width="32" height="7" rx="3.5" fill="#fcfcfa"/>
+  <rect x="16" y="29" width="21" height="7" rx="3.5" fill="#fcfcfa" opacity=".82"/>
+  <rect x="16" y="40" width="27" height="7" rx="3.5" fill="#fcfcfa" opacity=".62"/>
+</svg>
