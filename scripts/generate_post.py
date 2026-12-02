@@ -338,9 +338,10 @@ def main() -> int:
 
     # 같은 날짜 글 중복 방지: 배포만 실패해 워크플로를 다시 돌리면
     # 이미 쓴 글 위에 또 한 편이 쌓이던 문제를 막는다.
+    # 주제를 직접 지정한 실행(--topic)은 사람이 의도한 추가 발행이므로 건너뛰지 않는다.
     today = datetime.now(KST).strftime("%Y-%m-%d")
     existing_posts = sorted((ROOT / "content" / "posts").glob(f"{today}-*.md"))
-    if existing_posts and not args.force and not args.dry_run:
+    if existing_posts and not (args.force or args.topic or args.dry_run):
         print(f"[skip] {today} 글 {len(existing_posts)}편이 이미 있습니다 "
               f"({existing_posts[0].name}) — 새로 생성하지 않습니다.")
         return 0
