@@ -241,6 +241,21 @@ thead th:first-child, tbody td:first-child { font-weight: 700; color: var(--ink)
 
 .ad-unit { margin: 32px 0; text-align: center; }
 
+/* ---------------- 실시간 핫딜 (텔레그램 핫딜봇 연동) */
+.hot-deals {
+  margin: 26px 0 34px; padding: 18px 18px 14px; border-radius: 16px;
+  background: var(--card); border: 1px solid var(--line);
+}
+.hd-kicker { margin: 0 0 2px; font-size: 11.5px; font-weight: 800; letter-spacing: .1em; color: var(--accent); text-transform: uppercase; }
+.hot-deals h2 { margin: 0 0 12px; font-size: 17px; letter-spacing: -0.03em; }
+.hd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.hd-list li + li { border-top: 1px solid var(--line-soft); }
+.hd-list a { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.hd-title { font-size: 14.5px; font-weight: 650; line-height: 1.45; color: var(--ink); }
+.hd-price { flex: none; font-size: 13px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.hd-list a:hover .hd-title { color: var(--brand); }
+.hd-more { margin: 10px 0 0; font-size: 12.5px; font-weight: 700; color: var(--brand); }
+
 .post-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 28px 0 8px; }
 
 .related { margin: 44px 0 10px; padding-top: 26px; border-top: 1px solid var(--line); }
@@ -276,6 +291,7 @@ thead th:first-child, tbody td:first-child { font-weight: 700; color: var(--ink)
 @media (min-width: 620px) { .foot-tools-list { grid-template-columns: 1fr 1fr; gap: 16px; } }
 .foot-links { margin: 0 0 12px; display: flex; gap: 8px; font-size: 13px; color: var(--sub); }
 .foot-links a:hover { color: var(--ink); }
+.foot-disclosure { margin: 0 0 10px; font-size: 11.5px; color: var(--muted); line-height: 1.6; }
 .foot-copy { margin: 0; font-size: 12px; color: var(--muted); }
 
 /* ---------------- mobile */

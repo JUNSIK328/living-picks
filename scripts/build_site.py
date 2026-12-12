@@ -12,6 +12,8 @@ import math
 import re
 import shutil
 import sys
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from email.utils import format_datetime
 from pathlib import Path
@@ -253,11 +255,34 @@ def korean_date(value: str) -> str:
 
 # ---------------------------------------------------------------- monetization
 
+DEFAULT_PARTNER_SEARCH = (
+    "https://link.coupang.com/re/AFFSRP?lptag={lptag}&pageKey={query}&subid={subid}"
+)
+
+
 def coupang_url(name: str, aff: dict) -> str:
-    cp = aff.get("coupang", {})
+    """상품 유형명 → 쿠팡 링크.
+
+    1) 쿠팡 파트너스에서 직접 만든 단축 링크(config 의 links[name])가 있으면 그것을 쓴다.
+    2) 없으면 lptag(파트너스 ID)를 붙인 검색 랜딩 링크(AFFSRP)를 만든다.
+       이 주소는 쿠팡 파트너스 검색 API가 돌려주는 landingUrl 과 같은 형식이며,
+       접속하면 www.coupang.com 검색 결과로 리다이렉트되며 lptag 가 유지된다(추적 O).
+    3) 제휴가 꺼져 있거나 lptag 가 비어 있으면 추적 없는 일반 검색 주소로 보낸다.
+    """
+    cp = aff.get("coupang", {}) or {}
     links = cp.get("links", {}) or {}
     if cp.get("partner_link_template") and name in links:
         return cp["partner_link_template"].replace("{code}", str(links[name]))
+
+    lptag = (cp.get("lptag") or "").strip()
+    if aff.get("enabled") and lptag:
+        tpl = cp.get("partner_search_template") or DEFAULT_PARTNER_SEARCH
+        return (
+            tpl.replace("{lptag}", lptag)
+            .replace("{query}", quote_plus(name))
+            .replace("{subid}", (cp.get("subid") or "").strip())
+        )
+
     tpl = cp.get("search_url_template") or "https://www.coupang.com/np/search?q={query}"
     return tpl.replace("{query}", quote_plus(name))
 
@@ -270,12 +295,13 @@ def cta_html(post: dict, aff: dict, compact: bool = False) -> str:
 
     buttons = "".join(
         f'<a class="btn" href="{esc(coupang_url(p, aff))}" target="_blank" rel="noopener sponsored nofollow">'
-        f'<span>{esc(p)}</span><span class="btn-go">쿠팡 최저가 →</span></a>'
+        f'<span>{esc(p)}</span><span class="btn-go">쿠팡에서 찾기 →</span></a>'
         for p in products
     )
     check_list = "".join(f"<li>{inline(c)}</li>" for c in checks)
+    # 파트너스 고지 문구는 글마다 한 번만, 링크가 가장 먼저 나오는 본문 중간 CTA 에 붙인다.
     disclosure = ""
-    if aff.get("enabled") and aff.get("disclosure"):
+    if not compact and aff.get("enabled") and aff.get("disclosure"):
         disclosure = f'<p class="cta-note">{esc(aff["disclosure"])}</p>'
 
     if compact:
@@ -292,7 +318,7 @@ def cta_html(post: dict, aff: dict, compact: bool = False) -> str:
         '<h3>이 기준만 확인하고 고르세요</h3>'
         f'<ul class="cta-checks">{check_list}</ul>'
         f'<div class="cta-buttons">{buttons}</div>'
-        f'<p class="cta-fine">가격·재고는 판매처와 시점에 따라 달라집니다. 아래 링크로 최저가를 확인하세요.</p>'
+        f'<p class="cta-fine">가격·재고는 판매처와 시점에 따라 달라집니다. 아래 링크에서 현재 가격을 확인하세요.</p>'
         f'{disclosure}</aside>'
     )
 
@@ -341,10 +367,103 @@ def insert_mid_cta(body_html: str, block: str) -> str:
     return body_html + block
 
 
+# ---------------------------------------------------------------- 핫딜 봇 연동
+#
+# 자취픽(이 블로그)과 텔레그램 핫딜봇(@hotdeal419)은 같은 쿠팡 파트너스 ID 를 쓰는
+# 하나의 수익 파이프라인이다. 핫딜봇이 방금 발행한 특가를 첫 화면에 그대로 보여 줘
+# 블로그 유입 → 텔레그램 채널 → 쿠팡 구매로 이어지게 한다.
+# 핫딜봇 저장소는 비공개라서, 봇이 공개하고 있는 텔레그램 채널 미리보기(t.me/s)를
+# 읽는다. 실패해도 빌드는 그대로 진행되고, 마지막 성공 목록(data/hotdeal_cache.json)을
+# 대신 쓴다.
+HOTDEAL_CHANNEL = "hotdeal419"
+HOTDEAL_SOURCE = f"https://t.me/s/{HOTDEAL_CHANNEL}"
+HOTDEAL_CACHE = ROOT / "data" / "hotdeal_cache.json"
+HOTDEAL_LIMIT = 3
+UA = "Mozilla/5.0 (compatible; living-picks-builder/1.0)"
+
+
+def strip_tags(text: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", text))).strip()
+
+
+def parse_hotdeals(page: str, limit: int = HOTDEAL_LIMIT) -> list[dict]:
+    """텔레그램 채널 미리보기 HTML → 최신 특가 목록(최신순)."""
+    deals: list[dict] = []
+    for block in page.split('class="tgme_widget_message ')[1:]:
+        post = re.search(r'data-post="([^"]+)"', block)
+        body = re.search(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', block, re.S)
+        if not (post and body):
+            continue
+        chunks = [strip_tags(c) for c in re.split(r"<br\s*/?>", body.group(1))]
+        title = next((c for c in chunks if c.startswith("\U0001F4E6")), "")
+        price = next((c for c in chunks if c.startswith("\U0001F4B0")), "")
+        if not title:
+            continue
+        when = re.search(r'<time[^>]*datetime="([^"]+)"', block)
+        deals.append({
+            "id": post.group(1).split("/")[-1],
+            "title": title.lstrip("\U0001F4E6 ").strip(),
+            "price": price.lstrip("\U0001F4B0 ").strip(),
+            "url": f"https://t.me/{post.group(1)}",
+            "published": when.group(1) if when else "",
+        })
+    deals.reverse()  # 채널 미리보기는 오래된 글 → 최신 글 순서
+    return deals[:limit]
+
+
+def fetch_hotdeals() -> list[dict]:
+    """채널 미리보기를 읽고, 실패하면 마지막 성공분을 돌려준다."""
+    page = None
+    req = urllib.request.Request(HOTDEAL_SOURCE, headers={"User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            if resp.status == 200:
+                page = resp.read().decode("utf-8", "replace")
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        print(f"[warn] 핫딜 채널 읽기 실패({exc}) → 캐시 사용", file=sys.stderr)
+
+    if page:
+        deals = parse_hotdeals(page)
+        if deals:
+            HOTDEAL_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            HOTDEAL_CACHE.write_text(json.dumps({
+                "source": HOTDEAL_SOURCE,
+                "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "deals": deals,
+            }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            return deals
+        print("[warn] 핫딜 채널에서 특가를 찾지 못했습니다 → 캐시 사용", file=sys.stderr)
+
+    cached = load_json(HOTDEAL_CACHE, {})
+    return (cached.get("deals") or [])[:HOTDEAL_LIMIT]
+
+
+def hotdeals_html(deals: list[dict]) -> str:
+    if not deals:
+        return ""
+    items = "".join(
+        '<li><a href="' + esc(d["url"]) + '" target="_blank" rel="noopener nofollow">'
+        '<span class="hd-title">' + esc(d.get("title", "")) + '</span>'
+        '<span class="hd-price">' + esc(d.get("price", "")) + '</span></a></li>'
+        for d in deals
+    )
+    return (
+        '<section class="hot-deals" aria-label="실시간 쿠팡 핫딜">'
+        '<p class="hd-kicker">핫딜봇이 방금 올린</p>'
+        '<h2>실시간 쿠팡 특가</h2>'
+        f'<ul class="hd-list">{items}</ul>'
+        f'<p class="hd-more"><a href="https://t.me/{HOTDEAL_CHANNEL}">텔레그램 채널에서 더 보기 →</a></p>'
+        '</section>'
+    )
+
+
 # ---------------------------------------------------------------- pages
 
 def base_page(site: dict, aff: dict, *, title, description, canonical, rel, content,
               og_type="website", jsonld="", extra_head="", body_class="", robots="index,follow"):
+    disclosure = ""
+    if aff.get("enabled") and aff.get("disclosure"):
+        disclosure = f'<p class="foot-disclosure">{esc(aff["disclosure"])}</p>'
     return render(
         template("base.html"),
         lang=esc(site.get("lang", "ko")),
@@ -365,6 +484,7 @@ def base_page(site: dict, aff: dict, *, title, description, canonical, rel, cont
         year=datetime.now().year,
         author=esc(site.get("author", "")),
         author_note=esc(site.get("author_note", "")),
+        disclosure=disclosure,
     )
 
 
@@ -400,6 +520,9 @@ def build() -> None:
         shutil.copy(item, assets / item.name)
 
     per_page = int(site.get("posts_per_page", 10))
+    # 핫딜봇(@hotdeal419)이 방금 올린 특가 — 실패해도 빌드는 계속된다.
+    hot_deals = fetch_hotdeals()
+    print(f"[ok] 핫딜 연동: {len(hot_deals)}건")
     # 첫 화면 상단에 최신 글을 크게 보여주므로 목록에서는 제외해 중복을 없앤다.
     list_posts = posts[1:] if posts else []
     total_pages = max(1, math.ceil(len(list_posts) / per_page))
@@ -526,6 +649,10 @@ def build() -> None:
             )
 
         listing = f'{hero}{list_section}{pager}'
+
+        # 첫 화면 상단에 핫딜봇의 오늘 특가를 붙인다. (글 목록보다 위에 두어 클릭이 먼저 일어나게)
+        if page_no == 1:
+            listing = f"{hero}{hotdeals_html(hot_deals)}{list_section}{pager}"
 
         page_title = site["site_name"] if page_no == 1 else f"{site['site_name']} · {page_no}페이지"
         canonical = base + "/" if page_no == 1 else f"{base}/page/{page_no}/"

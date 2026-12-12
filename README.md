@@ -14,6 +14,7 @@ content/posts/        발행된 글 (마크다운 + 앞머리 메타)
 content/pages/        소개·정책 같은 고정 페이지
 data/topics_bank.json 주제 풀 (여기에 주제를 추가하면 자동으로 쓰입니다)
 data/published_topics.json  발행 이력 (중복 주제 방지)
+data/hotdeal_cache.json     핫딜봇 채널에서 읽은 최근 특가 캐시 (빌드가 자동 갱신)
 scripts/generate_post.py    Gemini로 글 1편 생성
 scripts/build_site.py       content → docs 정적 사이트 빌드
 templates/base.html         공통 레이아웃
@@ -63,20 +64,36 @@ python3 scripts/build_site.py
 {
   "enabled": true,
   "coupang": {
+    "lptag": "AF3359372",
+    "subid": "livingpicks",
     "search_url_template": "https://www.coupang.com/np/search?q={query}",
+    "partner_search_template": "https://link.coupang.com/re/AFFSRP?lptag={lptag}&pageKey={query}&subid={subid}",
     "partner_link_template": "https://link.coupang.com/a/{code}",
     "links": { "틈새 수납장": "AbCd1234" }
   },
-  "disclosure": "이 글은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+  "disclosure": "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
   "adsense": { "client_id": "ca-pub-0000000000000000", "post_slot": "", "index_slot": "" }
 }
 ```
 
-- `links`에 제품명 → 쿠팡 파트너스 숏링크 코드를 매핑하면 그 제품은 제휴 링크로 연결되고,
-  매핑이 없으면 쿠팡 검색 링크로 연결됩니다.
-- `disclosure` 문구는 CTA 박스 하단에 자동 표시됩니다.
+- **링크가 만들어지는 순서**: ① `links`에 제품명 → 파트너스 숏링크 코드가 있으면 그 링크,
+  ② 없으면 `lptag`를 붙인 검색 랜딩 링크(`AFFSRP`) — 파트너스 Open API 없이도 추적되는 링크,
+  ③ `enabled`가 꺼져 있거나 `lptag`가 비면 추적 없는 일반 검색 링크.
+  `lptag`는 쿠팡 파트너스 가입 시 받는 ID(`AF` + 숫자)이고, `subid`는 채널 구분용 값입니다
+  (예: `livingpicks` — 파트너스 리포트에서 블로그 유입을 따로 볼 수 있습니다).
+- `disclosure` 문구는 CTA 박스 하단과 사이트 하단에 자동 표시됩니다.
 - `adsense.client_id`를 넣으면 모든 페이지 `<head>`에 AdSense 스크립트와 `ads.txt`가 생성되고,
   `post_slot`을 채우면 글 하단에 광고 유닛이 삽입됩니다.
+
+## 핫딜봇 연동 (통합 수익 파이프라인)
+
+빌드할 때 텔레그램 핫딜봇 채널(`@hotdeal419`)의 공개 미리보기(`https://t.me/s/hotdeal419`)를 읽어
+첫 화면에 **실시간 쿠팡 특가 3건**을 붙입니다. 블로그 유입 → 채널 → 쿠팡 구매로 이어지는 동선입니다.
+
+- 네트워크가 막히거나 채널이 비어 있으면 마지막 성공 목록(`data/hotdeal_cache.json`)을 그대로 씁니다.
+  둘 다 없으면 이 영역만 빠지고 빌드는 정상 종료합니다(글 발행을 막지 않음).
+- 채널 이름을 바꿨다면 `scripts/build_site.py`의 `HOTDEAL_CHANNEL`도 함께 고치세요.
+- 핫딜봇 저장소는 비공개라서 봇의 JSON 피드를 직접 읽지 않고, 봇이 실제로 공개한 채널 글을 읽습니다.
 
 ## 문구·주제 바꾸기
 

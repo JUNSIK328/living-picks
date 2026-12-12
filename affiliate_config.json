@@ -1,12 +1,15 @@
 {
-  "_guide": "수익화 설정 파일입니다. 값을 채우면 다음 빌드부터 자동 적용됩니다. 값이 비어 있으면 쿠팡 검색 링크와 안내 문구 없이 동작합니다.",
-  "enabled": false,
+  "_guide": "수익화 설정 파일입니다. 값을 채우면 다음 빌드부터 자동 적용됩니다. enabled=false 이거나 lptag가 비면 쿠팡 검색 링크와 안내 문구 없이 동작합니다.",
+  "enabled": true,
   "coupang": {
+    "lptag": "AF3359372",
+    "subid": "livingpicks",
     "search_url_template": "https://www.coupang.com/np/search?q={query}",
+    "partner_search_template": "https://link.coupang.com/re/AFFSRP?lptag={lptag}&pageKey={query}&subid={subid}",
     "partner_link_template": "https://link.coupang.com/a/{code}",
     "links": {}
   },
-  "disclosure": "이 글은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+  "disclosure": "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
   "adsense": {
     "client_id": "",
     "post_slot": "",
