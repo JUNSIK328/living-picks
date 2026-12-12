@@ -1,12 +1,14 @@
 {
   "source": "https://t.me/s/hotdeal419",
-  "fetched_at": "2026-12-12T11:15:26+00:00",
+  "fetched_at": "2026-12-12T11:20:33+00:00",
   "deals": [
     {
       "id": "80",
       "title": "환타 제로 오렌지 탄산음료, 350ml, 24개",
       "price": "11,890원 · 무료배송",
       "url": "https://t.me/hotdeal419/80",
+      "post_url": "https://t.me/hotdeal419/80",
+      "sponsored": false,
       "published": "2026-12-12T10:07:06+00:00"
     },
     {
@@ -14,6 +16,8 @@
       "title": "하늘보리 에코 무라벨, 1.5L, 12개",
       "price": "11,950원 · 무료배송",
       "url": "https://t.me/hotdeal419/79",
+      "post_url": "https://t.me/hotdeal419/79",
+      "sponsored": false,
       "published": "2026-12-12T10:07:02+00:00"
     },
     {
@@ -21,6 +25,8 @@
       "title": "청우식품 참깨스틱 진, 220g, 2개",
       "price": "4,360원 · 무료배송",
       "url": "https://t.me/hotdeal419/78",
+      "post_url": "https://t.me/hotdeal419/78",
+      "sponsored": false,
       "published": "2026-12-12T10:06:58+00:00"
     }
   ]

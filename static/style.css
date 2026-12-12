@@ -255,6 +255,7 @@ thead th:first-child, tbody td:first-child { font-weight: 700; color: var(--ink)
 .hd-price { flex: none; font-size: 13px; font-weight: 700; color: var(--accent); white-space: nowrap; }
 .hd-list a:hover .hd-title { color: var(--brand); }
 .hd-more { margin: 10px 0 0; font-size: 12.5px; font-weight: 700; color: var(--brand); }
+.hd-note { margin: 10px 0 0; font-size: 11px; color: var(--muted); line-height: 1.55; }
 
 .post-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 28px 0 8px; }
 

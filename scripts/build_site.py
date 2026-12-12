@@ -397,14 +397,18 @@ def parse_hotdeals(page: str, limit: int = HOTDEAL_LIMIT) -> list[dict]:
         chunks = [strip_tags(c) for c in re.split(r"<br\s*/?>", body.group(1))]
         title = next((c for c in chunks if c.startswith("\U0001F4E6")), "")
         price = next((c for c in chunks if c.startswith("\U0001F4B0")), "")
+        link = next((c for c in chunks if "link.coupang.com" in c), "")
         if not title:
             continue
+        m = re.search(r"https://link\.coupang\.com/\S+", link)
         when = re.search(r'<time[^>]*datetime="([^"]+)"', block)
         deals.append({
             "id": post.group(1).split("/")[-1],
             "title": title.lstrip("\U0001F4E6 ").strip(),
             "price": price.lstrip("\U0001F4B0 ").strip(),
-            "url": f"https://t.me/{post.group(1)}",
+            "url": m.group(0) if m else f"https://t.me/{post.group(1)}",
+            "post_url": f"https://t.me/{post.group(1)}",
+            "sponsored": bool(m),
             "published": when.group(1) if when else "",
         })
     deals.reverse()  # 채널 미리보기는 오래된 글 → 최신 글 순서
@@ -438,20 +442,25 @@ def fetch_hotdeals() -> list[dict]:
     return (cached.get("deals") or [])[:HOTDEAL_LIMIT]
 
 
-def hotdeals_html(deals: list[dict]) -> str:
+def hotdeals_html(deals: list[dict], disclosure: str = "") -> str:
     if not deals:
         return ""
     items = "".join(
-        '<li><a href="' + esc(d["url"]) + '" target="_blank" rel="noopener nofollow">'
+        '<li><a href="' + esc(d["url"]) + '" target="_blank" rel="noopener sponsored nofollow">'
         '<span class="hd-title">' + esc(d.get("title", "")) + '</span>'
         '<span class="hd-price">' + esc(d.get("price", "")) + '</span></a></li>'
         for d in deals
     )
+    # 카드 중 하나라도 쿠팡 파트너스 링크면 같은 고지 문구를 이 영역에도 붙인다.
+    note = ""
+    if disclosure and any(d.get("sponsored") for d in deals):
+        note = f'<p class="hd-note">{esc(disclosure)}</p>'
     return (
         '<section class="hot-deals" aria-label="실시간 쿠팡 핫딜">'
         '<p class="hd-kicker">핫딜봇이 방금 올린</p>'
         '<h2>실시간 쿠팡 특가</h2>'
         f'<ul class="hd-list">{items}</ul>'
+        f'{note}'
         f'<p class="hd-more"><a href="https://t.me/{HOTDEAL_CHANNEL}">텔레그램 채널에서 더 보기 →</a></p>'
         '</section>'
     )
@@ -652,7 +661,7 @@ def build() -> None:
 
         # 첫 화면 상단에 핫딜봇의 오늘 특가를 붙인다. (글 목록보다 위에 두어 클릭이 먼저 일어나게)
         if page_no == 1:
-            listing = f"{hero}{hotdeals_html(hot_deals)}{list_section}{pager}"
+            listing = f"{hero}{hotdeals_html(hot_deals, aff.get('disclosure', '') if aff.get('enabled') else '')}{list_section}{pager}"
 
         page_title = site["site_name"] if page_no == 1 else f"{site['site_name']} · {page_no}페이지"
         canonical = base + "/" if page_no == 1 else f"{base}/page/{page_no}/"
