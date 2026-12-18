@@ -53,6 +53,7 @@ USER_TEMPLATE = """오늘 쓸 글 주제: {topic}
 접근 각도: {angle}
 분류: {category}
 함께 다룰 검색 키워드: {keywords}
+구매 상황: {intent}
 
 아래 구조대로 작성한다. 모든 문장은 한국어.
 
@@ -61,7 +62,7 @@ USER_TEMPLATE = """오늘 쓸 글 주제: {topic}
 - tags: 짧은 한국어 태그 3~5개.
 - products: 글에서 다룬 제품 유형의 일반 명칭 3~4개(브랜드명 금지, 쿠팡 검색에 쓸 이름).
 - checkpoints: 구매 전에 확인할 점 4개, 각 25자 이내.
-- intro: 도입 문단 2~3개. 이 주제를 찾게 되는 실제 상황(좁은 방, 이사, 보증금, 습기 등)에서 시작한다.
+- intro: 도입 문단 2~3개. 위의 '구매 상황'에서 시작해 이 주제를 찾게 되는 실제 이유를 짚는다.
 - sections: 정확히 5개, 아래 순서와 제목 그대로.
   1) heading "고르는 기준" — paragraphs 3개(기준 3가지를 각각 한 문단씩, 왜 중요한지 포함).
   2) heading "유형별 비교" — paragraphs 1개(비교 관점 설명) + table.
@@ -151,24 +152,34 @@ def char_count(text: str) -> int:
 # ---------------------------------------------------------------- topic pick
 
 def pick_topic(bank: list[dict], published: list[dict], forced: str | None) -> dict:
+    """주제 선택. 우선순위(priority)가 높은 미발행 주제를 먼저 쓴다.
+
+    새 고전환 주제(priority 3) → 실전 생활템(2) → 기본(1) 순. 같은 우선순위
+    안에서는 날짜 시드로 결정적으로 섞어 매일 다른 주제가 나오게 한다.
+    """
     used_topics = {sanitize_line(p.get("topic", "")) for p in published}
 
     if forced:
         for item in bank:
             if sanitize_line(item["topic"]) == sanitize_line(forced):
                 return item
-        return {"topic": forced, "angle": "직접 지정한 주제", "category": "생활", "keywords": []}
+        return {"topic": forced, "angle": "직접 지정한 주제", "category": "생활", "keywords": [],
+                "priority": 99}
 
     candidates = [t for t in bank if sanitize_line(t["topic"]) not in used_topics]
     if not candidates:
         print("[info] 주제 풀이 모두 소진되어 처음부터 다시 순환합니다.")
         candidates = list(bank)
 
+    top_priority = max(int(t.get("priority", 1) or 1) for t in candidates)
+    pool = [t for t in candidates if int(t.get("priority", 1) or 1) == top_priority]
+    print(f"[topic] 우선순위 {top_priority} 주제 {len(pool)}개 중에서 선택")
+
     # 날짜 기반으로 결정적으로 섞어, 매일 다른 주제가 나오면서도 재실행 시 결과가 같게 한다.
     seed = datetime.now(KST).strftime("%Y-%m-%d")
     rng = random.Random(hashlib.sha256(seed.encode()).hexdigest())
-    rng.shuffle(candidates)
-    return candidates[0]
+    rng.shuffle(pool)
+    return pool[0]
 
 
 # ---------------------------------------------------------------- markdown
@@ -363,6 +374,7 @@ def main() -> int:
         angle=topic.get("angle", ""),
         category=topic.get("category", "생활"),
         keywords=", ".join(topic.get("keywords", [])) or topic["topic"],
+        intent=topic.get("intent") or "자취방에서 이 제품을 실제로 사야 하는 상황",
         avoid=avoid,
     )
 

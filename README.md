@@ -101,3 +101,26 @@ python3 scripts/build_site.py
 - 글 생성 프롬프트(말투, 구성): `scripts/generate_post.py`의 `SYSTEM_PROMPT`, `USER_TEMPLATE`
 - 주제: `data/topics_bank.json`
 - 디자인: `static/style.css`
+
+### 주제 우선순위 (2026-12-18 추가)
+
+`data/topics_bank.json` 의 각 주제에는 `priority` 가 있습니다.
+
+- **3** — 고전환 실전 아이템 11개: 스팀다리미, 멀티쿠커, 원룸 습기제거제, 원룸 방음템,
+  케이블 선정리, 겨울 난방절약템, 주방 기름때 청소, 배수구 거름망, 보온 도시락통,
+  소형 전자레인지, 암막·단열 커튼 (각 항목에 `intent` 구매 상황 문구 포함)
+- **2** — 가습기·온풍기·멀티탭·핸디형 청소기·방음·습기 제거·책상 정리 등 실전 생활템 13개
+- **1** — 나머지 기본 주제
+
+`scripts/generate_post.py` 의 `pick_topic` 은 아직 안 쓴 주제 중 **가장 높은 우선순위**
+안에서 날짜 시드로 하나를 골라 매일 다른 글이 나오게 합니다. 새 주제를 넣을 때는
+`priority` 와 `intent`(선택)를 같이 적으면 됩니다.
+
+## 자체 점검 (테스트)
+
+```bash
+python3 tests/test_pipeline.py     # 주제 우선순위·제휴 설정·핫딜 파싱·사이트 빌드
+```
+
+네트워크 없이 돌고, 공정위 문구·`AF3359372`·`t.me/s/hotdeal419` 브리지가
+그대로 유지되는지도 확인합니다.
