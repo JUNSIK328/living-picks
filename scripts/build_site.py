@@ -619,7 +619,7 @@ def build() -> None:
     for page_no in range(1, total_pages + 1):
         chunk = list_posts[(page_no - 1) * per_page: page_no * per_page]
         rel = "" if page_no == 1 else "../../"
-        prefix = "" if page_no == 1 else "../"
+        prefix = "" if page_no == 1 else "../../"
         cards = "".join(post_card(p).replace('href="posts/', f'href="{prefix}posts/') for p in chunk)
 
         hero = ""
@@ -644,10 +644,11 @@ def build() -> None:
             prev_link = ""
             next_link = ""
             if page_no > 1:
-                prev_href = "../" if page_no == 2 else f"../{page_no - 1}/"
+                prev_href = "../../" if page_no == 2 else f"../{page_no - 1}/"
                 prev_link = f'<a class="pg" href="{prev_href}">← 이전</a>'
             if page_no < total_pages:
-                next_link = f'<a class="pg" href="../{page_no + 1}/">다음 →</a>'
+                next_href = f"page/{page_no + 1}/" if page_no == 1 else f"../{page_no + 1}/"
+                next_link = f'<a class="pg" href="{next_href}">다음 →</a>'
             pager = f'<nav class="pager">{prev_link}<span>{page_no} / {total_pages}</span>{next_link}</nav>'
 
         list_section = ""
